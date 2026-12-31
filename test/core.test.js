@@ -224,3 +224,26 @@ test('only one live call at a time, refreshed observations and simulator limits'
   assert.ok((await call(setName,args(live),abort.signal)).error);
   assert.equal(f.writes.length,0);
 });
+
+test('a change stays bound to the sampled aircraft, generation and other bits', async () => {
+  const { planChange } = await import('../src/change.js');
+  const control = 'light_landing';
+  const offsets = select(undefined, control);
+  const values = decode(data(), offsets);
+  const prior = { simulator: 'MSFS2024', values };
+  const args = { aircraft: values.aircraft, control, value: true };
+  const plan = before => planChange(prior, before, prior.simulator, offsets, args);
+  const checks = plan(structuredClone(values));
+  assert.equal(checks.atTarget(values), false);
+  assert.equal(checks.atTarget({ ...values, [control]: 1 }), true);
+  assert.equal(checks.atTarget({ ...values, [control]: null }), false);
+  for (const patch of [{ aircraft_change: 99 }, { aircraft: 'Other' }, { paused: 1 }]) {
+    const next = { ...values, ...patch };
+    assert.equal(checks.sameAircraft(next), false);
+    assert.equal(plan(next).error, 'target_unavailable');
+  }
+  const changed = structuredClone(values);
+  changed.lights[0] = !changed.lights[0];
+  assert.equal(checks.otherChanged(changed), true);
+  assert.equal(plan(changed).error, 'missing_or_changed');
+});

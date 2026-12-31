@@ -10,13 +10,13 @@ Microsoft Flight Simulator向けの非公式ローカルstdio MCPサーバーで
 
 ## Installation / 導入
 
-Use Node.js 22.16 or later with built-in SQLite and npm. Download [fsuipc-mcp-0.1.1.tgz](https://github.com/kemintas-com/fsuipc-mcp/releases/download/v0.1.1/fsuipc-mcp-0.1.1.tgz) to a permanent local folder and compare the SHA-256 with the [release notes](https://github.com/kemintas-com/fsuipc-mcp/releases/tag/v0.1.1). Run in PowerShell there. Installation alone starts nothing.
+Use Node.js 22.16 or later with built-in SQLite and npm. Download [fsuipc-mcp-0.1.2.tgz](https://github.com/kemintas-com/fsuipc-mcp/releases/download/v0.1.2/fsuipc-mcp-0.1.2.tgz) to a permanent local folder and compare the SHA-256 with the [release notes](https://github.com/kemintas-com/fsuipc-mcp/releases/tag/v0.1.2). Run in PowerShell there. Installation alone starts nothing.
 
 組み込みSQLiteが使えるNode.js 22.16以上とnpmが必要です。上のリンクからtgzを移動しないローカルフォルダーに保存し、SHA-256をリリースノートと照合します。そのフォルダーでPowerShellを使って以下を実行します。インストールだけでは起動しません。
 
 ```powershell
-Get-FileHash .\fsuipc-mcp-0.1.1.tgz -Algorithm SHA256
-npm install --ignore-scripts .\fsuipc-mcp-0.1.1.tgz
+Get-FileHash .\fsuipc-mcp-0.1.2.tgz -Algorithm SHA256
+npm install --ignore-scripts .\fsuipc-mcp-0.1.2.tgz
 ```
 
 ### Simulator connection / シミュレーターへの接続
@@ -134,9 +134,9 @@ npm uninstall fsuipc-mcp
 
 ## Development / 開発
 
-Tests use synthetic WebSocket data, temporary profiles and simulated Windows startup registration. See [aircraft packs](PACKS.md) for the extension interface and [notices](NOTICE.md) for credits. MIT license.
+`src/change.js` compares two observations and checks readback without opening a connection. The server controls access and expires observations. Tests use synthetic WebSocket data, temporary profiles and simulated Windows startup registration. See [aircraft packs](PACKS.md) for the extension interface and [notices](NOTICE.md) for credits. MIT license.
 
-テストは合成WebSocket、一時プロファイル、模擬のWindows起動登録を使います。拡張方法は[機種別パック](PACKS.md)、出典は[通知事項](NOTICE.md)を参照してください。MITライセンスです。
+`src/change.js`は通信を行わず、2回の観測を比較し、読戻しの結果を判定します。操作の許可と観測の期限はサーバーが管理します。テストは合成WebSocket、一時プロファイル、模擬のWindows起動登録を使います。拡張方法は[機種別パック](PACKS.md)、出典は[通知事項](NOTICE.md)を参照してください。MITライセンスです。
 
 ```sh
 npm ci --ignore-scripts

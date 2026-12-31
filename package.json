@@ -1,6 +1,6 @@
 {
   "name": "fsuipc-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Unofficial local MCP server for MSFS via FSUIPC7 WebSocket Server",
   "license": "MIT",
   "type": "module",
