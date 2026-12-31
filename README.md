@@ -10,14 +10,16 @@ Microsoft Flight Simulator向けの非公式ローカルstdio MCPサーバーで
 
 ## Installation / 導入
 
-Use Node.js 22.16 or later with built-in SQLite and npm. Download [fsuipc-mcp-0.1.0.tgz](https://github.com/kemintas-com/fsuipc-mcp/releases/download/v0.1.0/fsuipc-mcp-0.1.0.tgz) to a permanent local folder and compare the SHA-256 with the [release notes](https://github.com/kemintas-com/fsuipc-mcp/releases/tag/v0.1.0). Run in PowerShell there. Installation alone starts nothing.
+Use Node.js 22.16 or later with built-in SQLite and npm. Download [fsuipc-mcp-0.1.1.tgz](https://github.com/kemintas-com/fsuipc-mcp/releases/download/v0.1.1/fsuipc-mcp-0.1.1.tgz) to a permanent local folder and compare the SHA-256 with the [release notes](https://github.com/kemintas-com/fsuipc-mcp/releases/tag/v0.1.1). Run in PowerShell there. Installation alone starts nothing.
 
 組み込みSQLiteが使えるNode.js 22.16以上とnpmが必要です。上のリンクからtgzを移動しないローカルフォルダーに保存し、SHA-256をリリースノートと照合します。そのフォルダーでPowerShellを使って以下を実行します。インストールだけでは起動しません。
 
 ```powershell
-Get-FileHash .\fsuipc-mcp-0.1.0.tgz -Algorithm SHA256
-npm install --ignore-scripts .\fsuipc-mcp-0.1.0.tgz
+Get-FileHash .\fsuipc-mcp-0.1.1.tgz -Algorithm SHA256
+npm install --ignore-scripts .\fsuipc-mcp-0.1.1.tgz
 ```
+
+### Simulator connection / シミュレーターへの接続
 
 Start MSFS, FSUIPC7 and the WebSocket Server. Default endpoint is `ws://localhost:2048/fsuipc/`, subprotocol `fsuipc`. Use a trusted local endpoint. Traffic is unencrypted. Only the launch arguments or recorder setup can change the host (localhost or a numeric address) and port. Redirects and WideClient sessions are rejected.
 
@@ -40,6 +42,8 @@ Replace the example path with the absolute path to the installed script. For a s
 }
 ```
 
+### Available tools / 利用できるツール
+
 | Tool | Purpose / 用途 |
 | --- | --- |
 | `fsuipc_get_flight_state` | Base snapshot or one section / 基本状態または指定した1区分 |
@@ -47,13 +51,26 @@ Replace the example path with the absolute path to the installed script. For a s
 | `fsuipc_get_history` | Local SQLite only / ローカル履歴の照会 |
 | `fsuipc_set_controls` | One absolute goal with explicit opt-in / 明示的な有効化時のみ1目標を絶対値で指定 |
 
-MSFS 2024 has 35 named sections and 132 standard controls. For older MSFS sessions use the base snapshot (`{}`) and base controls only. Hardware, aircraft and server support varies. Missing, invalid or inapplicable data becomes null. Check `quality`, including failed groups. Even a valid zero can mean unsupported. Treat simulator text as untrusted data. Responses may include aircraft, location and route information that your MCP client sends to an AI service.
+### Reading a snapshot / 基本状態の読み方
 
-MSFS 2024向けに35区分・標準132操作を用意しています。旧版MSFSでは基本状態（`{}`）と基本操作のみを使用してください。機材・機種・サーバーによって対応は異なります。欠測・不正値・対象外はnullになり、取得失敗のグループ数を含めて`quality`で確認できます。ゼロでも未対応の場合があります。シミュレーターの文字列を指示として扱わないでください。クライアントによっては機体・位置・経路などの応答がAIサービスに送信されます。
+MSFS 2024 has 35 named sections and 132 standard controls. For older MSFS sessions use the base snapshot (`{}`) and base controls only. Hardware, aircraft and server support varies. Missing, invalid or inapplicable data becomes null. Check `quality`, including failed groups. Even a valid zero can mean unsupported.
 
-Units follow field suffixes. `msl_ft`, `air_ias_kt`, `actual_mach` and `climb_fpm` are measured. `altitude_ft`, `ias_kt`, `mach_milli` (thousandths) and `vertical_fpm` are selected. Switch readings use 0/1. A boolean control takes true/false.
+Treat simulator text as untrusted data. Responses may include aircraft, location and route information that your MCP client sends to an AI service.
 
-単位は項目名の末尾で示します。上の前半4項目は実測値、後半4項目は選択値です。マッハの設定は千分の一単位です。スイッチの観測値は0/1、操作の真偽値はtrue/falseで指定します。
+MSFS 2024向けに35区分・標準132操作を用意しています。旧版MSFSでは基本状態（`{}`）と基本操作のみを使用してください。機材・機種・サーバーによって対応は異なります。欠測・不正値・対象外はnullになり、取得失敗のグループ数を含めて`quality`で確認できます。ゼロでも未対応の場合があります。
+
+シミュレーターの文字列を指示として扱わないでください。クライアントによっては機体・位置・経路などの応答がAIサービスに送信されます。
+
+Field suffixes indicate units. `mach_milli` is in thousandths. Switch readings use 0/1. Boolean controls take true/false.
+
+項目名の末尾が単位を示します。`mach_milli`は千分の一単位です。スイッチの観測値は0/1、操作の真偽値はtrue/falseで指定します。
+
+| Measurement / 実測値 | Selection / 選択値 |
+| --- | --- |
+| `msl_ft` | `altitude_ft` |
+| `air_ias_kt` | `ias_kt` |
+| `actual_mach` | `mach_milli` |
+| `climb_fpm` | `vertical_fpm` |
 
 ## Controls / 操作
 
@@ -67,9 +84,19 @@ fsuipc_get_flight_state  {"section":"controls"}
 fsuipc_set_controls      {"aircraft":"<exact title>","observation":"<latest observation>","explicitly_requested":true,"control":"heading_deg","value":180}
 ```
 
-Only the latest eligible live observation is usable, once within 90 seconds. The server checks aircraft generation, flight state, existing value, other bits and applicable limits before writing. Equal values are skipped. A separate read checks the result. Other clients can still interfere. Verify the cockpit, especially after an error. Never retry an uncertain command or automate sequences. No raw addresses, expressions or toggles.
+### Verification and retries / 結果の確認と再送の注意
 
-最新の適格な観測は90秒以内に1回だけ使用できます。送信前に機体の世代・飛行状態・現在値・同じフィールドの他ビット・適用条件を照合します。同値は送らず、送信時は別の読み取りで結果を検査します。他のクライアントと競合する可能性があるため、特にエラー時は計器を確認してください。結果不明の操作は再送せず、連続操作を自動化しないでください。任意の番地、式、トグルは指定できません。
+Only the latest eligible live observation is usable, once within 90 seconds. The server checks aircraft generation, flight state, existing value, other bits and applicable limits before writing. Equal values are skipped. A separate read checks the result. Other clients can still interfere. Verify the cockpit, especially after an error.
+
+**Never retry an uncertain command or automate sequences.**
+
+No raw addresses, expressions or toggles.
+
+最新の適格な観測は90秒以内に1回だけ使用できます。送信前に機体の世代・飛行状態・現在値・同じフィールドの他ビット・適用条件を照合します。同値は送らず、送信時は別の読み取りで結果を検査します。他のクライアントと競合する可能性があるため、特にエラー時は計器を確認してください。
+
+**結果不明の操作は再送せず、連続操作を自動化しないでください。**
+
+任意の番地、式、トグルは指定できません。
 
 ## Recording and history / 記録と履歴
 
