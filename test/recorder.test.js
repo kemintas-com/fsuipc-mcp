@@ -111,9 +111,10 @@ test('first setup live-only, update, MCP without recording, no history DB or con
 test('automatic setup, reconnect, SDK exit, duplicate login, disable/update, crash recovery, uninstall', async t => {
   const sim = await simulator(t);
   sim.values.gs_kt = 0;
+  sim.values.point_open_mask = Array(8).fill(false).with(0, true).with(7, true);
   const h = harness(t);
   const history = { start: new Date(Date.now() - 2000).toISOString().slice(0, 19) + 'Z', seconds: 90,
-    fields: ['gs_kt', 'climb_fpm', 'msl_ft', 'valid'] };
+    fields: ['gs_kt', 'climb_fpm', 'msl_ft', 'valid', 'point_open_mask'] };
   assert.match(h.manage('setup', '--port', sim.port), /30 days/);
   await eventually(() => sim.active === 1 && status(h.dir) === 'recording');
   assert.equal(sim.writes.length, 0);
@@ -145,6 +146,7 @@ test('automatic setup, reconnect, SDK exit, duplicate login, disable/update, cra
   const offline = await h.client();
   const data = await read(offline);
   assert.equal(data.state, 'observed');
+  assert.ok(data.columns[4].values.includes(129));
   const values = data.columns[0].values;
   assert.ok(values.lastIndexOf(0) - values.indexOf(0) >= 5);
   assert.ok(values.slice(values.indexOf(0), values.lastIndexOf(0)).includes(null));
@@ -219,13 +221,23 @@ test('stdio discovery, default denial, explicit write, reuse and disconnect', as
   await assert.rejects(call(sdk, setName, { ...request, offset: 1 }));
   await assert.rejects(call(sdk, setName, { ...request, explicitly_requested: false }));
   assert.equal(sim.writes.length, 0);
-  assert.equal((await call(sdk, setName, request)).after, 180);
-  assert.equal((await call(sdk, setName, request)).error, 'stale_observation');
-  assert.equal((await call(sdk, setName, await prepare())).state, 'already_reported');
+  // Inspect the complete stdio envelope. Clients use isError even when
+  // structuredContent correctly reports a successful write or a no-op.
+  const setControl = input => sdk.callTool({ name: setName, arguments: input });
+  const changed = await setControl(request);
+  assert.equal(changed.structuredContent.state, 'readback_matches');
+  assert.equal(changed.structuredContent.after, 180);
+  const stale = await setControl(request);
+  assert.equal(stale.structuredContent.error, 'stale_observation');
+  assert.equal(stale.isError, true);
+  const equal = await setControl(await prepare());
+  assert.equal(equal.structuredContent.state, 'already_reported');
+  assert.deepEqual([changed.isError, equal.isError], [false, false]);
   assert.equal(sim.writes.length, 1);
   sim.mode = 'disconnect';
-  const failed = await call(sdk, setName, { ...await prepare(), value: 270 });
-  assert.equal(failed.error, 'outcome_unknown');
-  assert.equal(failed.do_not_retry, true);
+  const failed = await setControl({ ...await prepare(), value: 270 });
+  assert.equal(failed.isError, true);
+  assert.equal(failed.structuredContent.error, 'outcome_unknown');
+  assert.equal(failed.structuredContent.do_not_retry, true);
   assert.equal(sim.writes.length, 2);
 });

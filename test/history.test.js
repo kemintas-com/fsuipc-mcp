@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { history, writer } from '../src/history.js';
 import { validHistory, fields } from '../src/selection.js';
+import { metrics } from '../src/collect.js';
+import { periodic, decode } from '../src/offsets.js';
+import { prepared } from './simulator.js';
 
 function profile(t) {
   const dir = mkdtempSync(join(tmpdir(), 'fsuipc-'));
@@ -65,4 +68,31 @@ test('concurrent reads, disjoint intervals, last/count, duplicate, expiry on sta
   next.expire(first + 86701);
   next.close();
   assert.equal(read().state, 'no_samples');
+});
+
+test('point status retains bit order, a measured zero and missing samples in SQLite', t => {
+  const dir = profile(t);
+  const db = writer(dir, 1, first);
+  const raw = prepared();
+  const bits = Array(8).fill(false);
+  const opened = bits.with(0, true).with(7, true);
+  try {
+    for (const [i, mask] of [bits, opened, undefined, [true]].entries()) {
+      if (mask === undefined) delete raw.point_open_mask;
+      else raw.point_open_mask = mask;
+      const values = decode(raw, periodic);
+      const row = metrics(values);
+      assert.deepEqual(values.point_open_mask, i < 2 ? mask : null);
+      assert.equal(row.point_open_mask, [0, 129, undefined, undefined][i]);
+      db.add(first + i, row);
+    }
+  } finally {
+    db.close();
+  }
+  const result = history(dir, { start, seconds: 4, fields: ['point_open_mask', 'missing_fields'] }, first + 4);
+  const [mask, missing] = result.columns;
+  assert.deepEqual(mask.values, [0, 129, null, null]);
+  assert.deepEqual(mask.counts, [1, 1, 0, 0]);
+  const baseline = missing.values[0];
+  assert.deepEqual(missing.values, [baseline, baseline, baseline + 1, baseline + 1]);
 });

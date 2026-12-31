@@ -88,9 +88,9 @@ The recorder reads standard numeric signals about once a second, including posit
 
 約1秒ごとに位置、姿勢、エンジン、燃料、スイッチなど標準の数値を読み取ります。機体名、文字列、受信原文、パックの値は記録しません。ポーズ、スルー、リプレイカメラ、メニュー、画面不明時は状態のみを残し、切断や取得遅延は欠測になります。上記フォルダーに暗号化せず保存するため、共有を避け、空き容量を確認してください。既定の保持期間は30日（1～3650日）です。起動時と稼働中の毎時に期限切れデータを整理します。期間を短縮すると古い記録が失われる場合があります。停止後も履歴は残ります。
 
-Query up to six fields for up to 24 hours from an inclusive timestamp with a time zone. Each of up to 300 buckets reports the last available value and count per field. Null means no sample. Times use receipt time.
+Query up to six fields for up to 24 hours from an inclusive timestamp with a time zone. Each of up to 300 buckets reports the last available value and count per field. Null means no sample. Times use receipt time. History stores `point_open_mask` as a byte with bit 0 least significant. A zero means all eight bits were off. Live reads keep the boolean array.
 
-タイムゾーン付きの開始時刻を含む最大24時間、6項目までを照会できます。最大300区間に分けて各項目の最終観測値と件数を返します。nullは欠測です。時刻には受信時刻を使います。
+タイムゾーン付きの開始時刻を含む最大24時間、6項目までを照会できます。最大300区間に分けて各項目の最終観測値と件数を返します。nullは欠測です。時刻には受信時刻を使います。履歴の`point_open_mask`は0番を最下位ビットとする数値で、0は全8ビットがOFFの観測です。ライブでは真偽値の配列を返します。
 
 ```json
 {"start":"2026-03-01T09:00:00+09:00","seconds":600,"fields":["msl_ft","gs_kt","climb_fpm","valid"]}
