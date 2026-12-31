@@ -25,7 +25,7 @@ async function start() {
     }
     const result = await call(params.name, input, AbortSignal.any([signal, shutdown.signal]));
     return {
-      isError: !['catalog', 'observed', 'no_samples'].includes(result.state),
+      isError: !['catalog', 'observed', 'no_samples', 'readback_matches', 'already_reported'].includes(result.state),
       structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }]
     };
   });

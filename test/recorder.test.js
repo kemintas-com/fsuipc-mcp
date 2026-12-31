@@ -219,13 +219,23 @@ test('stdio discovery, default denial, explicit write, reuse and disconnect', as
   await assert.rejects(call(sdk, setName, { ...request, offset: 1 }));
   await assert.rejects(call(sdk, setName, { ...request, explicitly_requested: false }));
   assert.equal(sim.writes.length, 0);
-  assert.equal((await call(sdk, setName, request)).after, 180);
-  assert.equal((await call(sdk, setName, request)).error, 'stale_observation');
-  assert.equal((await call(sdk, setName, await prepare())).state, 'already_reported');
+  // Inspect the complete stdio envelope. Clients use isError even when
+  // structuredContent correctly reports a successful write or a no-op.
+  const setControl = input => sdk.callTool({ name: setName, arguments: input });
+  const changed = await setControl(request);
+  assert.equal(changed.structuredContent.state, 'readback_matches');
+  assert.equal(changed.structuredContent.after, 180);
+  const stale = await setControl(request);
+  assert.equal(stale.structuredContent.error, 'stale_observation');
+  assert.equal(stale.isError, true);
+  const equal = await setControl(await prepare());
+  assert.equal(equal.structuredContent.state, 'already_reported');
+  assert.deepEqual([changed.isError, equal.isError], [false, false]);
   assert.equal(sim.writes.length, 1);
   sim.mode = 'disconnect';
-  const failed = await call(sdk, setName, { ...await prepare(), value: 270 });
-  assert.equal(failed.error, 'outcome_unknown');
-  assert.equal(failed.do_not_retry, true);
+  const failed = await setControl({ ...await prepare(), value: 270 });
+  assert.equal(failed.isError, true);
+  assert.equal(failed.structuredContent.error, 'outcome_unknown');
+  assert.equal(failed.structuredContent.do_not_retry, true);
   assert.equal(sim.writes.length, 2);
 });
