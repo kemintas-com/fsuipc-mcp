@@ -7,7 +7,9 @@ export class WriteRejected extends Error {}
 // Serial requests. Any unsolicited, late or mismatched frame invalidates this session.
 export class ExchangeTimeout extends Error {}
 
-async function transport(ws, signal, control) {
+// An adapter may identify an additional command whose explicit refusal is
+// final. This does not change the expected response for an offsets write.
+export async function transport(ws, signal, control, writeCommand) {
   let pending;
   const fail = reason => {
     pending?.reject(
@@ -27,7 +29,11 @@ async function transport(ws, signal, control) {
       if (binary || !pending || r.name !== pending.name) return fail();
       // Successful writes return offsets.read. offsets.write is reserved for errors.
       const writing = pending.command === 'offsets.write';
-      if (writing && r.command === pending.command && r.success === false)
+      if (
+        (writing || (control && pending.command === writeCommand)) &&
+        r.command === pending.command &&
+        r.success === false
+      )
         return fail(new WriteRejected());
       if (r.command !== (writing ? 'offsets.read' : pending.command)) return fail();
       if (!control && pending.command === 'offsets.read' && r.success === false) {

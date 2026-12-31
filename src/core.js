@@ -1,33 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { standardControls, additionalControls } from './options.js';
-import { instruction, member, preconditions, select, note, ready } from './offsets.js';
+import { additionalControls } from './options.js';
+import { planChange, retained } from './change.js';
+import { select, note, ready } from './offsets.js';
 import { reader, WriteRejected, IncompatiblePack } from './reader.js';
 import { register } from './pack.js';
 import { schema, readName, setName, historyName, listName } from './schema.js';
 
 const uncertain = { error: 'outcome_unknown', do_not_retry: true };
-const writable = Object.keys(standardControls);
-const retained = new Set([
-  ...writable,
-  ...writable.flatMap(preconditions),
-  'paused',
-  'in_flight_view',
-  'replay_camera',
-]);
-// Tolerances use the decoded units of each control. All other keys require an exact match.
-function matches(k, a, b) {
-  return (
-    Math.abs(a - b) <=
-    ({
-      heading_deg: 0.01,
-      target_heading_deg: 0.01,
-      altitude_ft: 1,
-      mach_milli: 0.5,
-      selected_n1_pct: 0.01,
-    }[k] ?? 0)
-  );
-}
 
 export function service({
   open,
@@ -108,56 +88,17 @@ export function service({
         }
         return result;
       }
-      // A reload can reuse the title. Check the generation as well as the simulator,
-      // aircraft title and flight conditions before building a write.
-      if (
-        prior.until <= now() ||
-        prior.simulator !== simulator ||
-        prior.values.aircraft_change !== before.aircraft_change ||
-        prior.values.engine_count !== before.engine_count ||
-        prior.values.on_ground !== before.on_ground ||
-        args.aircraft !== before.aircraft ||
-        !ready(before) ||
-        !ready(prior.values)
-      )
-        return { error: 'target_unavailable' };
+      if (prior.until <= now()) return { error: 'target_unavailable' };
+      const plan = planChange(prior, before, simulator, offsets, args, pack);
+      if (plan.error) return plan;
+      const { key, field, value, sameAircraft, otherChanged, atTarget } = plan;
       const { control, value: target } = args;
-      const plan = pack
-        ? { key: control, name: control, value: target, expected: target }
-        : instruction(control, target, before);
-      if (!plan) return { error: 'invalid_for_aircraft' };
-      const { key, name: field, value, expected } = plan;
-      const bit = pack ? undefined : member(control)[1];
-      // Speed and pressure can fluctuate. Require both samples to pass their
-      // physical limits, while discrete settings must remain identical.
-      if (
-        before[key] == null ||
-        prior.values[key] !== before[key] ||
-        (bit !== undefined && before[field].some((b, i) => prior.values[field]?.[i] !== b)) ||
-        offsets.some(
-          ({ name: k }) =>
-            !['aircraft', field, 'gs_kt', 'pushback_command', 'cabin_delta_psf'].includes(k) &&
-            (prior.values[k] == null || prior.values[k] !== before[k])
-        ) ||
-        (pack
-          ? !pack.allow(prior.values, control, target) || !pack.allow(before, control, target)
-          : !instruction(control, target, prior.values))
-      )
-        return { error: 'missing_or_changed' };
       if (prior.until <= now()) return { error: 'stale_observation' };
       const comparison = { control, requested: target, before: before[key], note: message };
-      if (matches(key, before[key], expected))
+      if (atTarget(before))
         return { ...comparison, state: 'already_reported', after: before[key] };
       // For packed switches, guard the rest of the word through the independent read.
       signal.throwIfAborted();
-      const otherChanged = v =>
-        bit !== undefined && before[field].some((b, i) => i !== bit && b !== v[field][i]);
-      const sameAircraft = v =>
-        v.aircraft === before.aircraft &&
-        v.aircraft_change === before.aircraft_change &&
-        v.engine_count === before.engine_count &&
-        v.on_ground === before.on_ground &&
-        ready(v);
       // From this point a disconnect may hide a successful write. Never retry it.
       writeResponse = 'unknown';
       const reply = await session.write(field, value);
@@ -175,7 +116,7 @@ export function service({
       return {
         ...comparison,
         after: after[key],
-        ...(conflict || !matches(key, after[key], expected)
+        ...(conflict || !atTarget(after)
           ? { error: conflict ? 'other_bits_changed' : 'readback_mismatch', do_not_retry: true }
           : { state: 'readback_matches' }),
       };
