@@ -1,0 +1,26 @@
+{
+  "name": "fsuipc-mcp",
+  "version": "0.1.0",
+  "description": "Unofficial local MCP server for MSFS via FSUIPC7 WebSocket Server",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "src/",
+    "NOTICE.md",
+    "PACKS.md"
+  ],
+  "bin": {
+    "fsuipc-mcp": "src/stdio.js",
+    "fsuipc-recorder": "src/recorder.js"
+  },
+  "scripts": {
+    "check": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ws": "8.23.4"
+  }
+}
