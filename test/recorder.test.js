@@ -111,9 +111,10 @@ test('first setup live-only, update, MCP without recording, no history DB or con
 test('automatic setup, reconnect, SDK exit, duplicate login, disable/update, crash recovery, uninstall', async t => {
   const sim = await simulator(t);
   sim.values.gs_kt = 0;
+  sim.values.point_open_mask = Array(8).fill(false).with(0, true).with(7, true);
   const h = harness(t);
   const history = { start: new Date(Date.now() - 2000).toISOString().slice(0, 19) + 'Z', seconds: 90,
-    fields: ['gs_kt', 'climb_fpm', 'msl_ft', 'valid'] };
+    fields: ['gs_kt', 'climb_fpm', 'msl_ft', 'valid', 'point_open_mask'] };
   assert.match(h.manage('setup', '--port', sim.port), /30 days/);
   await eventually(() => sim.active === 1 && status(h.dir) === 'recording');
   assert.equal(sim.writes.length, 0);
@@ -145,6 +146,7 @@ test('automatic setup, reconnect, SDK exit, duplicate login, disable/update, cra
   const offline = await h.client();
   const data = await read(offline);
   assert.equal(data.state, 'observed');
+  assert.ok(data.columns[4].values.includes(129));
   const values = data.columns[0].values;
   assert.ok(values.lastIndexOf(0) - values.indexOf(0) >= 5);
   assert.ok(values.slice(values.indexOf(0), values.lastIndexOf(0)).includes(null));

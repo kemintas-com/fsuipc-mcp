@@ -14,8 +14,13 @@ export function metrics(v) {
   let missing=0, count=0;
   for (const key of recorded) {
     if (v.engine_count!==null && key.startsWith('engine_') && Number(key.split('_')[1])>v.engine_count) continue;
-    if (!Number.isFinite(v[key]) || (ap.has(key) && !v.ap_signal)) missing++;
-    else { result[key]=v[key]; count++; }
+    // Keep the live switch array intact for bit guards. Only history stores
+    // the decoded byte as a number, with switch zero in the least significant bit.
+    const raw=v[key];
+    const value=key==='point_open_mask' && Array.isArray(raw)
+      ? raw.reduce((mask,on,bit)=>mask | (Number(on)<<bit),0) : raw;
+    if (!Number.isFinite(value) || (ap.has(key) && !v.ap_signal)) missing++;
+    else { result[key]=value; count++; }
   }
   result.missing_fields=missing;
   result.valid=Number(count>0);
